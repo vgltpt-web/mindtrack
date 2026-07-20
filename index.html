@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MindTrack - Student Well-Being Monitor</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4F46E5', // Indigo 600
+                        secondary: '#10B981', // Emerald 500
+                        riskLow: '#10B981',
+                        riskMod: '#F59E0B',
+                        riskHigh: '#EF4444'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #1E293B; }
+        
+        .nav-item { transition: all 0.2s ease-in-out; }
+        .nav-item.active { background-color: #EEF2FF; color: #4F46E5; border-right: 4px solid #4F46E5; font-weight: 600; }
+        .nav-item:hover:not(.active) { background-color: #F1F5F9; }
+        
+        .slider-custom {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 5px;
+            background: #E2E8F0;
+            outline: none;
+        }
+        .slider-custom::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4F46E5;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+        .slider-custom::-webkit-slider-thumb:hover { transform: scale(1.1); }
+        
+        .emoji-radio:checked + label { transform: scale(1.2); filter: grayscale(0%); opacity: 1; }
+        .emoji-label { filter: grayscale(100%); opacity: 0.5; transition: all 0.2s; cursor: pointer; font-size: 2.5rem; }
+        .emoji-label:hover { filter: grayscale(0%); opacity: 0.8; transform: scale(1.1); }
+        
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Loader */
+        .loader {
+            border: 4px solid #f3f3f3; border-top: 4px solid #4F46E5;
+            border-radius: 50%; width: 40px; height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden text-slate-800">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-white/90 z-50 flex flex-col items-center justify-center">
+        <div class="loader mb-4"></div>
+        <p class="text-lg font-medium text-slate-600">Initializing MindTrack...</p>
+    </div>
+
+    <!-- Mobile Header -->
+    <div class="md:hidden fixed top-0 left-0 right-0 bg-white shadow-sm z-30 flex items-center justify-between p-4">
+        <div class="flex items-center gap-2">
+            <i class="fa-solid fa-brain text-primary text-xl"></i>
+            <h1 class="text-xl font-bold text-primary">MindTrack</h1>
+        </div>
+        <button id="mobile-menu-btn" class="text-slate-600 text-2xl focus:outline-none">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="w-64 bg-white shadow-xl h-full flex flex-col absolute md:relative z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-300">
+        <div class="p-6 flex items-center gap-3 border-b border-slate-100 hidden md:flex">
+            <i class="fa-solid fa-brain text-primary text-2xl"></i>
+            <h1 class="text-2xl font-bold text-primary tracking-tight">MindTrack</h1>
+        </div>
+        
+        <div class="p-4 flex items-center gap-3 border-b border-slate-100 bg-slate-50 cursor-pointer" onclick="app.navigate('profile')">
+            <div class="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold" id="nav-user-initial">?</div>
+            <div>
+                <p class="text-sm font-semibold truncate w-32" id="nav-user-name">Guest User</p>
+                <p class="text-xs text-slate-500 truncate w-32" id="nav-user-course">Setup Profile &rarr;</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 py-4 flex flex-col gap-1 overflow-y-auto">
+            <button onclick="app.navigate('dashboard')" class="nav-item active flex items-center gap-3 px-6 py-3 text-left w-full text-slate-600" data-target="dashboard">
+                <i class="fa-solid fa-chart-pie w-5 text-center"></i> <span>Dashboard</span>
+            </button>
+            <button onclick="app.navigate('checkin')" class="nav-item flex items-center gap-3 px-6 py-3 text-left w-full text-slate-600" data-target="checkin">
+                <i class="fa-solid fa-calendar-check w-5 text-center"></i> <span>Daily Check-In</span>
+            </button>
+            <button onclick="app.navigate('analytics')" class="nav-item flex items-center gap-3 px-6 py-3 text-left w-full text-slate-600" data-target="analytics">
+                <i class="fa-solid fa-chart-line w-5 text-center"></i> <span>Analytics & Trends</span>
+            </button>
+            <button onclick="app.navigate('history')" class="nav-item flex items-center gap-3 px-6 py-3 text-left w-full text-slate-600" data-target="history">
+                <i class="fa-solid fa-clock-rotate-left w-5 text-center"></i> <span>History</span>
+            </button>
+            <button onclick="app.navigate('achievements')" class="nav-item flex items-center gap-3 px-6 py-3 text-left w-full text-slate-600" data-target="achievements">
+                <i class="fa-solid fa-medal w-5 text-center"></i> <span>Achievements</span>
+            </button>
+        </nav>
+        
+        <div class="p-4 border-t border-slate-100 text-xs text-center text-slate-400">
+            Secure Cloud Storage Enabled
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 h-full overflow-y-auto bg-slate-50 pt-16 md:pt-0 relative hide-scroll">
+        
+        <!-- View: Dashboard -->
+        <section id="view-dashboard" class="p-4 md:p-8 max-w-6xl mx-auto hidden">
+            <header class="mb-8">
+                <h2 class="text-3xl font-bold text-slate-800">Welcome back, <span id="dash-name" class="text-primary">Student</span>! 👋</h2>
+                <p class="text-slate-500 mt-1">Here is an overview of your mental well-being and academic habits.</p>
+            </header>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <!-- Burnout Score Card -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex flex-col items-center justify-center relative overflow-hidden">
+                    <div class="absolute top-0 w-full h-2 bg-gradient-to-r from-primary to-secondary"></div>
+                    <h3 class="text-sm font-semibold text-slate-500 mb-2 uppercase tracking-wider">Burnout Risk Score</h3>
+                    <div class="relative w-32 h-32 flex items-center justify-center rounded-full border-8 border-slate-100 mb-2">
+                        <span id="dash-score" class="text-4xl font-bold text-slate-800">--</span>
+                        <svg class="absolute inset-0 w-full h-full transform -rotate-90 pointer-events-none" viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="8" class="text-slate-100"></circle>
+                            <circle id="dash-score-ring" cx="50" cy="50" r="46" fill="none" stroke="#10B981" stroke-width="8" stroke-dasharray="289" stroke-dashoffset="289" class="transition-all duration-1000 ease-out"></circle>
+                        </svg>
+                    </div>
+                    <span id="dash-status" class="px-3 py-1 rounded-full text-sm font-medium bg-slate-100 text-slate-600">Need more data</span>
+                </div>
+
+                <!-- Streaks & Stats -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-500 mb-4 uppercase tracking-wider">Consistency Tracker</h3>
+                        <div class="flex items-center gap-4 mb-4">
+                            <div class="w-12 h-12 rounded-xl bg-orange-100 text-orange-500 flex items-center justify-center text-2xl">
+                                <i class="fa-solid fa-fire"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500">Current Streak</p>
+                                <p class="text-2xl font-bold"><span id="dash-streak">0</span> <span class="text-sm font-normal text-slate-500">days</span></p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-500 flex items-center justify-center text-2xl">
+                                <i class="fa-solid fa-trophy"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs text-slate-500">Longest Streak</p>
+                                <p class="text-xl font-bold"><span id="dash-max-streak">0</span> <span class="text-sm font-normal text-slate-500">days</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Latest Averages -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                    <h3 class="text-sm font-semibold text-slate-500 mb-4 uppercase tracking-wider">7-Day Averages</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-2"><i class="fa-solid fa-bed text-indigo-400"></i> <span class="text-sm">Sleep</span></div>
+                            <span class="font-semibold" id="dash-avg-sleep">- hrs</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-2"><i class="fa-solid fa-book-open text-blue-400"></i> <span class="text-sm">Study</span></div>
+                            <span class="font-semibold" id="dash-avg-study">- hrs</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-2"><i class="fa-solid fa-bolt text-yellow-400"></i> <span class="text-sm">Stress</span></div>
+                            <span class="font-semibold" id="dash-avg-stress">-/10</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recommendations -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <div class="bg-slate-50 p-4 border-b border-slate-100 flex items-center gap-2">
+                    <i class="fa-solid fa-lightbulb text-yellow-500 text-lg"></i>
+                    <h3 class="font-semibold text-slate-700">Personalized Recommendations</h3>
+                </div>
+                <div class="p-6" id="dash-recommendations">
+                    <p class="text-slate-500 text-center py-4">Check in today to get personalized recommendations based on your well-being.</p>
+                </div>
+            </div>
+
+            <!-- AI Insights -->
+            <div class="bg-white rounded-2xl shadow-sm border border-purple-100 overflow-hidden mt-6">
+                <div class="bg-gradient-to-r from-purple-50 to-indigo-50 p-4 border-b border-purple-100 flex items-center justify-between flex-wrap gap-4">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-sparkles text-purple-600 text-lg"></i>
+                        <h3 class="font-semibold text-slate-800">AI Counselor Insights</h3>
+                    </div>
+                    <button id="btn-generate-ai" class="bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-all shadow-sm shadow-purple-200 flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Generate AI Insight
+                    </button>
+                </div>
+                <div class="p-6" id="dash-ai-insights">
+                    <p class="text-slate-500 text-center py-4 flex flex-col items-center gap-3">
+                        <i class="fa-solid fa-robot text-3xl text-slate-300"></i>
+                        Click the button above to analyze your recent well-being data using Google's Gemini AI.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- View: Daily Check-in -->
+        <section id="view-checkin" class="p-4 md:p-8 max-w-3xl mx-auto hidden">
+            <header class="mb-6 text-center">
+                <h2 class="text-3xl font-bold text-slate-800">Daily Check-In</h2>
+                <p class="text-slate-500 mt-2">Take a moment to reflect on your day. Be honest with yourself.</p>
+            </header>
+
+            <form id="checkin-form" class="space-y-6">
+                <!-- Mood -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 text-center">
+                    <label class="block text-lg font-semibold text-slate-700 mb-4">How are you feeling today?</label>
+                    <div class="flex justify-center gap-2 sm:gap-6">
+                        <div>
+                            <input type="radio" name="mood" id="mood-1" value="1" class="hidden emoji-radio" required>
+                            <label for="mood-1" class="emoji-label">😭</label>
+                            <p class="text-xs text-slate-500 mt-1">Terrible</p>
+                        </div>
+                        <div>
+                            <input type="radio" name="mood" id="mood-2" value="2" class="hidden emoji-radio">
+                            <label for="mood-2" class="emoji-label">😔</label>
+                            <p class="text-xs text-slate-500 mt-1">Bad</p>
+                        </div>
+                        <div>
+                            <input type="radio" name="mood" id="mood-3" value="3" class="hidden emoji-radio">
+                            <label for="mood-3" class="emoji-label">😐</label>
+                            <p class="text-xs text-slate-500 mt-1">Okay</p>
+                        </div>
+                        <div>
+                            <input type="radio" name="mood" id="mood-4" value="4" class="hidden emoji-radio">
+                            <label for="mood-4" class="emoji-label">🙂</label>
+                            <p class="text-xs text-slate-500 mt-1">Good</p>
+                        </div>
+                        <div>
+                            <input type="radio" name="mood" id="mood-5" value="5" class="hidden emoji-radio">
+                            <label for="mood-5" class="emoji-label">🤩</label>
+                            <p class="text-xs text-slate-500 mt-1">Great</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sliders -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex justify-between items-end mb-4">
+                            <label for="stress" class="block font-semibold text-slate-700">Stress Level</label>
+                            <span id="stress-val" class="text-2xl font-bold text-primary">5</span>
+                        </div>
+                        <input type="range" id="stress" min="1" max="10" value="5" class="slider-custom" oninput="document.getElementById('stress-val').textContent = this.value">
+                        <div class="flex justify-between text-xs text-slate-400 mt-2"><span>Relaxed</span><span>Overwhelmed</span></div>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex justify-between items-end mb-4">
+                            <label for="motivation" class="block font-semibold text-slate-700">Motivation</label>
+                            <span id="motivation-val" class="text-2xl font-bold text-primary">5</span>
+                        </div>
+                        <input type="range" id="motivation" min="1" max="10" value="5" class="slider-custom" oninput="document.getElementById('motivation-val').textContent = this.value">
+                        <div class="flex justify-between text-xs text-slate-400 mt-2"><span>None</span><span>High</span></div>
+                    </div>
+                </div>
+
+                <!-- Inputs -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <label for="sleep" class="block font-semibold text-slate-700 mb-2">Sleep Duration (hours)</label>
+                        <input type="number" id="sleep" min="0" max="24" step="0.5" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all" placeholder="e.g., 7.5" required>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <label for="study" class="block font-semibold text-slate-700 mb-2">Study/Work (hours)</label>
+                        <input type="number" id="study" min="0" max="24" step="0.5" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all" placeholder="e.g., 4" required>
+                    </div>
+                </div>
+
+                <!-- Notes -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <label for="notes" class="block font-semibold text-slate-700 mb-2">Journal / Notes (Optional)</label>
+                    <textarea id="notes" rows="3" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all resize-none" placeholder="What's on your mind?"></textarea>
+                </div>
+                
+                <!-- Date Override (Hidden for normal use, useful for testing) -->
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 hidden">
+                   <label class="block text-sm text-slate-500 mb-1">Check-in Date (For testing backfilling)</label>
+                   <input type="date" id="checkin-date" class="border rounded p-2 text-sm w-full">
+                </div>
+
+                <button type="submit" class="w-full bg-primary hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-indigo-200 transition-all transform hover:-translate-y-1">
+                    Save Daily Log
+                </button>
+            </form>
+        </section>
+
+        <!-- View: Analytics -->
+        <section id="view-analytics" class="p-4 md:p-8 max-w-6xl mx-auto hidden">
+            <header class="mb-8 flex justify-between items-end flex-wrap gap-4">
+                <div>
+                    <h2 class="text-3xl font-bold text-slate-800">Analytics & Trends</h2>
+                    <p class="text-slate-500 mt-1">Visualize your well-being journey over time.</p>
+                </div>
+                <div class="bg-white p-1 rounded-lg shadow-sm border border-slate-200 flex">
+                    <button class="px-4 py-2 rounded-md text-sm font-medium bg-slate-100 text-slate-700 chart-filter active" data-days="7">7 Days</button>
+                    <button class="px-4 py-2 rounded-md text-sm font-medium text-slate-500 hover:text-slate-700 chart-filter" data-days="30">30 Days</button>
+                </div>
+            </header>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Chart: Burnout & Stress -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 col-span-1 lg:col-span-2">
+                    <h3 class="font-semibold text-slate-700 mb-4">Burnout Risk vs Stress</h3>
+                    <div class="h-72 w-full relative">
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart: Habits -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="font-semibold text-slate-700 mb-4">Time Allocation (Sleep vs Study)</h3>
+                    <div class="h-64 w-full relative">
+                        <canvas id="habitsChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Chart: Mood distribution -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="font-semibold text-slate-700 mb-4">Mood Distribution</h3>
+                    <div class="h-64 w-full relative flex justify-center">
+                        <canvas id="moodChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- View: History -->
+        <section id="view-history" class="p-4 md:p-8 max-w-6xl mx-auto hidden">
+            <header class="mb-8 flex justify-between items-end flex-wrap gap-4">
+                <div>
+                    <h2 class="text-3xl font-bold text-slate-800">History</h2>
+                    <p class="text-slate-500 mt-1">Review your past check-ins.</p>
+                </div>
+                <button id="export-btn" class="bg-white border border-slate-200 text-slate-600 hover:text-primary hover:border-primary px-4 py-2 rounded-lg font-medium transition-colors shadow-sm flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i> Export Data
+                </button>
+            </header>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <div class="p-4 border-b border-slate-100 bg-slate-50 flex flex-wrap gap-4 items-center justify-between">
+                    <div class="relative flex-1 min-w-[200px]">
+                        <i class="fa-solid fa-search absolute left-3 top-3 text-slate-400"></i>
+                        <input type="text" id="history-search" placeholder="Search notes..." class="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-primary">
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-white border-b border-slate-100 text-slate-500 text-sm">
+                                <th class="p-4 font-medium">Date</th>
+                                <th class="p-4 font-medium text-center">Mood</th>
+                                <th class="p-4 font-medium text-center">Score</th>
+                                <th class="p-4 font-medium">Metrics (Sl/St/Str/Mo)</th>
+                                <th class="p-4 font-medium">Notes</th>
+                                <th class="p-4 font-medium text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="text-sm">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="history-empty" class="p-8 text-center text-slate-500 hidden">
+                    No entries found.
+                </div>
+            </div>
+        </section>
+
+        <!-- View: Achievements -->
+        <section id="view-achievements" class="p-4 md:p-8 max-w-5xl mx-auto hidden">
+            <header class="mb-8 text-center md:text-left">
+                <h2 class="text-3xl font-bold text-slate-800">Achievements</h2>
+                <p class="text-slate-500 mt-1">Unlock badges by maintaining healthy habits and consistency.</p>
+            </header>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="badges-container">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- View: Profile Setup -->
+        <section id="view-profile" class="p-4 md:p-8 max-w-xl mx-auto hidden">
+            <div class="bg-white p-8 rounded-2xl shadow-lg border border-slate-100 mt-10">
+                <div class="text-center mb-8">
+                    <div class="w-20 h-20 bg-primary text-white rounded-full flex items-center justify-center text-3xl font-bold mx-auto mb-4">
+                        <i class="fa-solid fa-user-graduate"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-800">Your Profile</h2>
+                    <p class="text-slate-500 mt-1 text-sm">Help us personalize your experience.</p>
+                </div>
+
+                <form id="profile-form" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+                        <input type="text" id="prof-name" class="w-full px-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-primary focus:border-primary outline-none" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Course / Major</label>
+                        <input type="text" id="prof-course" class="w-full px-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-primary outline-none" placeholder="e.g., Computer Science" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Academic Year</label>
+                        <select id="prof-year" class="w-full px-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-primary outline-none" required>
+                            <option value="1">Freshman / 1st Year</option>
+                            <option value="2">Sophomore / 2nd Year</option>
+                            <option value="3">Junior / 3rd Year</option>
+                            <option value="4">Senior / 4th Year</option>
+                            <option value="5">Graduate / Masters</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full bg-primary hover:bg-indigo-700 text-white font-bold py-3 rounded-lg shadow-md transition-colors mt-4">
+                        Save Profile
+                    </button>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal for Messages -->
+    <div id="msg-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl transform scale-95 transition-transform duration-300" id="msg-modal-content">
+            <h3 class="text-xl font-bold text-slate-800 mb-2" id="msg-title">Title</h3>
+            <p class="text-slate-600 mb-6" id="msg-desc">Description</p>
+            <div class="flex justify-end gap-3" id="msg-actions">
+                <button id="msg-btn-ok" class="bg-primary text-white px-5 py-2 rounded-lg font-medium hover:bg-indigo-700">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Configuration & Globals
+        // Replaced Firebase initialization with LocalStorage setup
+        
+        let charts = {};
+
+        // Application State
+        const state = {
+            profile: null,
+            entries: [],
+            currentView: 'dashboard',
+            chartDays: 7
+        };
+
+        const EMOJI_MAP = {1: '😭', 2: '😔', 3: '😐', 4: '🙂', 5: '🤩'};
+        const STORAGE_KEY_PROFILE = 'mindtrack_profile';
+        const STORAGE_KEY_ENTRIES = 'mindtrack_entries';
+
+        // --- Core Application Object ---
+        window.app = {
+            init: async function() {
+                this.setupMobileMenu();
+                this.setupModals();
+                
+                await this.loadInitialData();
+            },
+
+            loadInitialData: async function() {
+                try {
+                    // Load Profile from LocalStorage
+                    const storedProfile = localStorage.getItem(STORAGE_KEY_PROFILE);
+                    if (storedProfile) {
+                        state.profile = JSON.parse(storedProfile);
+                        this.updateSidebarProfile();
+                    }
+
+                    // Load Entries from LocalStorage
+                    const storedEntries = localStorage.getItem(STORAGE_KEY_ENTRIES);
+                    if (storedEntries) {
+                        state.entries = JSON.parse(storedEntries);
+                        // Sort descending by date
+                        state.entries.sort((a, b) => new Date(b.date) - new Date(a.date));
+                    }
+                    
+                    this.processDataUpdate();
+
+                } catch (error) {
+                    console.error("Data load error:", error);
+                    this.showModal("Load Error", "There was an error loading your data from local storage.");
+                    this.hideLoader();
+                }
+            },
+
+            saveProfileToStorage: function(data) {
+                localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(data));
+                state.profile = data;
+            },
+
+            saveEntriesToStorage: function() {
+                // Ensure sorting before saving
+                state.entries.sort((a, b) => new Date(b.date) - new Date(a.date));
+                localStorage.setItem(STORAGE_KEY_ENTRIES, JSON.stringify(state.entries));
+            },
+
+            processDataUpdate: function() {
+                // Determine routing on initial load
+                if (!state.profile) {
+                    this.navigate('profile');
+                } else if (state.currentView === 'dashboard' && document.getElementById('loading-overlay').style.display !== 'none') {
+                     this.navigate('dashboard');
+                } else {
+                    // Re-render current view if data changes
+                    this.renderCurrentView();
+                }
+                this.hideLoader();
+            },
+
+            navigate: function(viewId) {
+                state.currentView = viewId;
+                
+                // Update Nav UI
+                document.querySelectorAll('.nav-item').forEach(el => {
+                    if(el.dataset.target === viewId) el.classList.add('active');
+                    else el.classList.remove('active');
+                });
+
+                // Hide all views
+                ['dashboard', 'checkin', 'analytics', 'history', 'achievements', 'profile'].forEach(v => {
+                    document.getElementById(`view-${v}`).classList.add('hidden');
+                });
+
+                // Show target view
+                document.getElementById(`view-${viewId}`).classList.remove('hidden');
+
+                // Close mobile menu
+                document.getElementById('sidebar').classList.remove('translate-x-0');
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+
+                // Render logic
+                this.renderCurrentView();
+            },
+
+            renderCurrentView: function() {
+                switch(state.currentView) {
+                    case 'dashboard': this.renderDashboard(); break;
+                    case 'history': this.renderHistory(); break;
+                    case 'analytics': this.renderAnalytics(); break;
+                    case 'achievements': this.renderAchievements(); break;
+                    case 'profile': 
+                        if(state.profile) {
+                            document.getElementById('prof-name').value = state.profile.name;
+                            document.getElementById('prof-course').value = state.profile.course;
+                            document.getElementById('prof-year').value = state.profile.year;
+                        }
+                        break;
+                }
+            },
+
+            calculateMetrics: function() {
+                if (state.entries.length === 0) return null;
+
+                const latest = state.entries[0];
+                
+                // Calculate Streaks
+                let streak = 0;
+                let maxStreak = 0;
+                let currentRun = 0;
+                const today = new Date().toISOString().split('T')[0];
+                
+                // Helper to check if two dates are consecutive days
+                const isConsecutive = (d1Str, d2Str) => {
+                    const d1 = new Date(d1Str);
+                    const d2 = new Date(d2Str);
+                    const diffTime = Math.abs(d2 - d1);
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+                    return diffDays === 1;
+                };
+
+                if (state.entries.length > 0) {
+                     // Check if latest entry is today or yesterday
+                    const diffToday = Math.ceil(Math.abs(new Date() - new Date(state.entries[0].date)) / (1000 * 60 * 60 * 24));
+                    if(diffToday <= 1) {
+                         currentRun = 1;
+                         streak = 1;
+                    }
+                }
+
+                for (let i = 0; i < state.entries.length - 1; i++) {
+                    if (isConsecutive(state.entries[i].date, state.entries[i+1].date)) {
+                        currentRun++;
+                        streak = (i === 0 || streak > 1) ? currentRun : streak; // Keep current streak going if starting from index 0
+                    } else if (state.entries[i].date !== state.entries[i+1].date) {
+                         maxStreak = Math.max(maxStreak, currentRun);
+                         currentRun = 1; // Reset for max calculation
+                    }
+                }
+                maxStreak = Math.max(maxStreak, currentRun, streak);
+
+                // Calculate Averages (Last 7 Days)
+                const last7 = state.entries.slice(0, 7);
+                const avgSleep = (last7.reduce((sum, e) => sum + e.sleep, 0) / last7.length).toFixed(1);
+                const avgStudy = (last7.reduce((sum, e) => sum + e.study, 0) / last7.length).toFixed(1);
+                const avgStress = (last7.reduce((sum, e) => sum + e.stress, 0) / last7.length).toFixed(1);
+
+                return { latest, streak, maxStreak, avgSleep, avgStudy, avgStress };
+            },
+
+            calculateScore: function(entry) {
+                // Algorithm: 0-100 (Higher is worse)
+                // Base: Stress (1-10) -> * 4 = 40 max
+                // Base: Mood (1-5) -> invert (6-mood) * 8 = 40 max
+                // Total base = 80.
+                
+                let score = (entry.stress * 4) + ((6 - entry.mood) * 8);
+                
+                // Penalties/Bonuses
+                if (entry.sleep < 6) score += 15; // Penalty for low sleep
+                if (entry.sleep >= 7.5 && entry.sleep <= 9) score -= 10; // Bonus for good sleep
+                
+                if (entry.study > 10) score += 15; // Overwork penalty
+                if (entry.motivation < 4) score += 10; // Low motivation penalty
+
+                // Clamp 0-100
+                score = Math.max(0, Math.min(100, Math.round(score)));
+                
+                let category, color, statusText;
+                if (score < 40) { category = 'healthy'; color = '#10B981'; statusText = 'Low Risk'; }
+                else if (score < 70) { category = 'moderate'; color = '#F59E0B'; statusText = 'Moderate Risk'; }
+                else { category = 'high'; color = '#EF4444'; statusText = 'High Risk'; }
+
+                return { score, category, color, statusText };
+            },
+
+            renderDashboard: function() {
+                if(state.profile) {
+                    document.getElementById('dash-name').textContent = state.profile.name.split(' ')[0];
+                }
+
+                const metrics = this.calculateMetrics();
+                
+                if (!metrics) {
+                    document.getElementById('dash-score').textContent = '--';
+                    document.getElementById('dash-status').textContent = 'Submit a check-in';
+                    document.getElementById('dash-status').className = 'px-3 py-1 rounded-full text-sm font-medium bg-slate-100 text-slate-600 mt-2';
+                    return;
+                }
+
+                const risk = this.calculateScore(metrics.latest);
+
+                // Update Score UI
+                const scoreEl = document.getElementById('dash-score');
+                const ringEl = document.getElementById('dash-score-ring');
+                const statusEl = document.getElementById('dash-status');
+                
+                // Animate number
+                let currentCount = 0;
+                const target = risk.score;
+                const int = setInterval(() => {
+                    if (currentCount >= target) { clearInterval(int); scoreEl.textContent = target; }
+                    else { currentCount++; scoreEl.textContent = currentCount; }
+                }, 10);
+
+                // Update Ring
+                const circumference = 2 * Math.PI * 46; // r=46
+                const offset = circumference - (risk.score / 100) * circumference;
+                ringEl.style.strokeDashoffset = offset;
+                ringEl.style.stroke = risk.color;
+
+                // Update Status Badge
+                statusEl.textContent = risk.statusText;
+                statusEl.className = `px-3 py-1 rounded-full text-sm font-medium mt-2 text-white shadow-sm`;
+                statusEl.style.backgroundColor = risk.color;
+
+                // Update Stats
+                document.getElementById('dash-streak').textContent = metrics.streak;
+                document.getElementById('dash-max-streak').textContent = metrics.maxStreak;
+                document.getElementById('dash-avg-sleep').textContent = metrics.avgSleep + ' hrs';
+                document.getElementById('dash-avg-study').textContent = metrics.avgStudy + ' hrs';
+                document.getElementById('dash-avg-stress').textContent = metrics.avgStress + '/10';
+
+                this.generateRecommendations(metrics, risk);
+            },
+
+            generateRecommendations: function(metrics, risk) {
+                const container = document.getElementById('dash-recommendations');
+                let html = '<ul class="space-y-3">';
+                const latest = metrics.latest;
+
+                if (risk.category === 'high') {
+                    html += `<li class="flex items-start gap-3 text-red-700 bg-red-50 p-3 rounded-lg"><i class="fa-solid fa-triangle-exclamation mt-1"></i> <div><strong>High Burnout Risk!</strong> You need to prioritize rest immediately. Consider reaching out to a counselor or reducing your academic load temporarily.</div></li>`;
+                }
+
+                if (latest.sleep < 6) {
+                    html += `<li class="flex items-start gap-3 text-slate-700"><i class="fa-solid fa-bed text-indigo-400 mt-1"></i> <div>Your recent sleep is low. Try to establish a wind-down routine 30 mins before bed and aim for 7-8 hours.</div></li>`;
+                }
+                
+                if (latest.study > 8) {
+                    html += `<li class="flex items-start gap-3 text-slate-700"><i class="fa-solid fa-stopwatch text-blue-400 mt-1"></i> <div>You've been studying heavily. Remember the Pomodoro technique: 25 mins work, 5 mins break to prevent mental fatigue.</div></li>`;
+                }
+
+                if (latest.stress >= 7) {
+                    html += `<li class="flex items-start gap-3 text-slate-700"><i class="fa-solid fa-spa text-green-500 mt-1"></i> <div>Stress levels are high. Take a 15-minute walk outside or practice deep breathing exercises today.</div></li>`;
+                }
+
+                if (latest.motivation <= 3) {
+                     html += `<li class="flex items-start gap-3 text-slate-700"><i class="fa-solid fa-bullseye text-orange-400 mt-1"></i> <div>Motivation is dipping. Break your tasks down into very small, manageable chunks to get easy wins.</div></li>`;
+                }
+
+                if (risk.category === 'healthy' && latest.sleep >= 7 && latest.stress < 5) {
+                    html += `<li class="flex items-start gap-3 text-green-700 bg-green-50 p-3 rounded-lg"><i class="fa-solid fa-check-circle mt-1"></i> <div><strong>Doing Great!</strong> Your routine looks balanced. Keep maintaining these healthy habits!</div></li>`;
+                }
+
+                html += '</ul>';
+                container.innerHTML = html;
+            },
+
+            generateAIInsights: async function() {
+                const btn = document.getElementById('btn-generate-ai');
+                const container = document.getElementById('dash-ai-insights');
+
+                if (state.entries.length === 0) {
+                    container.innerHTML = '<p class="text-slate-500 text-center py-4">Not enough data. Please complete at least one daily check-in first.</p>';
+                    return;
+                }
+
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...';
+                container.innerHTML = '<div class="flex flex-col items-center justify-center py-8 gap-3"><div class="loader"></div><p class="text-sm text-slate-500">Gemini is analyzing your data...</p></div>';
+
+                try {
+                    // Prepare up to 7 days of recent data for the prompt
+                    const recentData = state.entries.slice(0, 7).map(e => ({
+                        date: e.date.split('T')[0],
+                        mood: EMOJI_MAP[e.mood],
+                        stressLevel: e.stress + '/10',
+                        motivationLevel: e.motivation + '/10',
+                        sleepHours: e.sleep,
+                        studyHours: e.study,
+                        journalNotes: e.notes || "None"
+                    }));
+
+                    const systemPrompt = "You are a warm, empathetic, and expert academic counselor. Analyze the student's recent well-being data and provide a concise, encouraging 1-paragraph summary of their current state, followed by 2-3 highly specific, actionable recommendations to improve or maintain their well-being. Format your response strictly using basic HTML tags (<p>, <ul>, <li>, <strong>, <em>, <br>). Do not use markdown backticks or wrappers. Ensure the tone is supportive and non-judgmental.";
+                    
+                    const userPrompt = `Student Profile: ${state.profile?.course || 'Unknown'} major, Year ${state.profile?.year || 'Unknown'}.\n\nRecent Check-ins (Newest first):\n${JSON.stringify(recentData, null, 2)}\n\nPlease provide your insights and recommendations based on this data.`;
+
+                    const apiKey = ""; // API key is handled automatically by the environment
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                    const payload = {
+                        contents: [{ parts: [{ text: userPrompt }] }],
+                        systemInstruction: { parts: [{ text: systemPrompt }] }
+                    };
+
+                    // Execute fetch with Exponential Backoff for robustness
+                    let response;
+                    let retries = 3;
+                    let delay = 1000;
+                    
+                    while (retries > 0) {
+                        response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        
+                        if (response.ok) break;
+                        
+                        if (response.status === 429) {
+                            retries--;
+                            await new Promise(res => setTimeout(res, delay));
+                            delay *= 2; // Exponentially increase delay
+                        } else {
+                            break;
+                        }
+                    }
+
+                    if (!response.ok) throw new Error("API Request Failed");
+
+                    const result = await response.json();
+                    const aiText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (aiText) {
+                        // Clean up markdown block if the model accidentally included it despite instructions
+                        let cleanHtml = aiText.replace(/```html/g, '').replace(/```/g, '').trim();
+                        container.innerHTML = `<div class="text-slate-700 leading-relaxed space-y-4 text-sm md:text-base">${cleanHtml}</div>`;
+                    } else {
+                        throw new Error("No text generated");
+                    }
+                } catch (error) {
+                    console.error("Gemini API Error:", error);
+                    container.innerHTML = '<div class="text-red-500 text-center py-6 bg-red-50 rounded-xl"><i class="fa-solid fa-triangle-exclamation mb-2 text-2xl"></i><p>Sorry, we could not connect to the AI counselor at this time. Please try again later.</p></div>';
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Generate AI Insight';
+                }
+            },
+
+            renderHistory: function() {
+                const tbody = document.getElementById('history-table-body');
+                const empty = document.getElementById('history-empty');
+                const search = document.getElementById('history-search').value.toLowerCase();
+                
+                tbody.innerHTML = '';
+                
+                let filtered = state.entries;
+                if(search) {
+                    filtered = filtered.filter(e => (e.notes || '').toLowerCase().includes(search));
+                }
+
+                if (filtered.length === 0) {
+                    empty.classList.remove('hidden');
+                } else {
+                    empty.classList.add('hidden');
+                    filtered.forEach(entry => {
+                        const risk = this.calculateScore(entry);
+                        const dateStr = new Date(entry.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+                        
+                        const tr = document.createElement('tr');
+                        tr.className = 'border-b border-slate-50 hover:bg-slate-50 transition-colors';
+                        tr.innerHTML = `
+                            <td class="p-4 whitespace-nowrap text-slate-600">${dateStr}</td>
+                            <td class="p-4 text-center text-xl">${EMOJI_MAP[entry.mood]}</td>
+                            <td class="p-4 text-center">
+                                <span class="px-2 py-1 rounded text-xs font-bold text-white" style="background-color: ${risk.color}">${risk.score}</span>
+                            </td>
+                            <td class="p-4 text-slate-500 text-xs">
+                                🌙 ${entry.sleep}h | 📚 ${entry.study}h | ⚡ ${entry.stress}/10 | 🎯 ${entry.motivation}
+                            </td>
+                            <td class="p-4 text-slate-600 text-sm max-w-[200px] truncate" title="${entry.notes || ''}">
+                                ${entry.notes || '-'}
+                            </td>
+                            <td class="p-4 text-center">
+                                <button onclick="app.deleteEntry('${entry.id}')" class="text-red-400 hover:text-red-600 transition-colors p-2" title="Delete Entry">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                }
+            },
+
+            deleteEntry: async function(docId) {
+                // Since confirm() is forbidden, use custom modal
+                const modal = document.getElementById('msg-modal');
+                const title = document.getElementById('msg-title');
+                const desc = document.getElementById('msg-desc');
+                const actions = document.getElementById('msg-actions');
+                
+                title.textContent = "Confirm Deletion";
+                desc.textContent = "Are you sure you want to delete this check-in? This cannot be undone.";
+                actions.innerHTML = `
+                    <button id="btn-cancel-del" class="px-4 py-2 text-slate-600 font-medium">Cancel</button>
+                    <button id="btn-confirm-del" class="bg-red-500 text-white px-5 py-2 rounded-lg font-medium hover:bg-red-600">Delete</button>
+                `;
+                
+                modal.classList.remove('hidden');
+                setTimeout(() => { modal.classList.remove('opacity-0'); modal.children[0].classList.remove('scale-95'); }, 10);
+
+                document.getElementById('btn-cancel-del').onclick = () => this.closeModal();
+                document.getElementById('btn-confirm-del').onclick = async () => {
+                    try {
+                        // Remove from state array
+                        state.entries = state.entries.filter(e => e.id !== docId);
+                        // Save updated array to local storage
+                        this.saveEntriesToStorage();
+                        
+                        this.closeModal();
+                        // Re-render history view to show deletion
+                        this.renderHistory();
+                    } catch (e) {
+                        console.error("Error deleting:", e);
+                        this.closeModal();
+                        this.showModal("Error", "Could not delete entry.");
+                    }
+                };
+            },
+
+            exportData: function() {
+                if(state.entries.length === 0) {
+                    this.showModal("Export Failed", "No data available to export.");
+                    return;
+                }
+                const dataStr = JSON.stringify({ profile: state.profile, entries: state.entries }, null, 2);
+                const blob = new Blob([dataStr], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `mindtrack_export_${new Date().toISOString().split('T')[0]}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            },
+
+            renderAnalytics: function() {
+                const days = state.chartDays;
+                
+                // Get data for last 'days', reverse for chronological chart order
+                let chartData = [...state.entries].slice(0, days).reverse();
+                
+                if (chartData.length === 0) {
+                    // Show placeholders or empty state
+                    return;
+                }
+
+                const labels = chartData.map(e => {
+                    const d = new Date(e.date);
+                    return `${d.getMonth()+1}/${d.getDate()}`;
+                });
+
+                const burnoutScores = chartData.map(e => this.calculateScore(e).score);
+                const stressData = chartData.map(e => e.stress);
+                const sleepData = chartData.map(e => e.sleep);
+                const studyData = chartData.map(e => e.study);
+                
+                // Destroy old charts to prevent overlapping rendering
+                Object.values(charts).forEach(c => c.destroy());
+                charts = {};
+
+                // 1. Burnout vs Stress Chart
+                const ctxMain = document.getElementById('mainChart').getContext('2d');
+                charts.main = new Chart(ctxMain, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Burnout Risk Score',
+                                data: burnoutScores,
+                                borderColor: '#EF4444',
+                                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                                tension: 0.4,
+                                fill: true,
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: 'Stress Level (x10)',
+                                data: stressData.map(s => s * 10), // Scale to match 0-100 axis visually
+                                borderColor: '#F59E0B',
+                                borderDash: [5, 5],
+                                tension: 0.4,
+                                yAxisID: 'y'
+                            }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+                });
+
+                // 2. Habits Chart (Bar)
+                const ctxHabits = document.getElementById('habitsChart').getContext('2d');
+                charts.habits = new Chart(ctxHabits, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            { label: 'Sleep (hrs)', data: sleepData, backgroundColor: '#818CF8', borderRadius: 4 },
+                            { label: 'Study (hrs)', data: studyData, backgroundColor: '#60A5FA', borderRadius: 4 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 24 } } }
+                });
+
+                // 3. Mood Distribution (Doughnut)
+                const moodCounts = {1:0, 2:0, 3:0, 4:0, 5:0};
+                chartData.forEach(e => moodCounts[e.mood]++);
+                
+                const ctxMood = document.getElementById('moodChart').getContext('2d');
+                charts.mood = new Chart(ctxMood, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Terrible', 'Bad', 'Okay', 'Good', 'Great'],
+                        datasets: [{
+                            data: [moodCounts[1], moodCounts[2], moodCounts[3], moodCounts[4], moodCounts[5]],
+                            backgroundColor: ['#EF4444', '#F97316', '#EAB308', '#84CC16', '#22C55E'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'right' } } }
+                });
+            },
+
+            renderAchievements: function() {
+                const container = document.getElementById('badges-container');
+                container.innerHTML = '';
+                
+                const metrics = this.calculateMetrics() || { streak: 0, maxStreak: 0 };
+                const entryCount = state.entries.length;
+
+                const badges = [
+                    { id: 'start', name: 'First Step', desc: 'Completed first check-in', icon: 'fa-shoe-prints', color: 'text-blue-500', bg: 'bg-blue-100', condition: () => entryCount > 0 },
+                    { id: 'streak3', name: 'Momentum', desc: '3 Day Streak', icon: 'fa-fire', color: 'text-orange-500', bg: 'bg-orange-100', condition: () => metrics.maxStreak >= 3 },
+                    { id: 'streak7', name: 'Dedicated', desc: '7 Day Streak', icon: 'fa-fire-flame-curved', color: 'text-red-500', bg: 'bg-red-100', condition: () => metrics.maxStreak >= 7 },
+                    { id: 'sleep', name: 'Sleep Master', desc: 'Logged 8+ hrs sleep', icon: 'fa-moon', color: 'text-indigo-500', bg: 'bg-indigo-100', condition: () => state.entries.some(e => e.sleep >= 8) },
+                    { id: 'zen', name: 'Zen Master', desc: 'Logged stress level 1', icon: 'fa-leaf', color: 'text-green-500', bg: 'bg-green-100', condition: () => state.entries.some(e => e.stress == 1) },
+                    { id: 'consistent', name: 'Scholar', desc: '30 Total Check-ins', icon: 'fa-book-open', color: 'text-purple-500', bg: 'bg-purple-100', condition: () => entryCount >= 30 },
+                ];
+
+                badges.forEach(b => {
+                    const earned = b.condition();
+                    const html = `
+                        <div class="bg-white p-6 rounded-2xl border ${earned ? 'border-primary/30 shadow-md' : 'border-slate-100 opacity-60 grayscale'} flex flex-col items-center text-center transition-all">
+                            <div class="w-16 h-16 rounded-full ${earned ? b.bg : 'bg-slate-100'} flex items-center justify-center text-2xl mb-4 shadow-inner">
+                                <i class="fa-solid ${b.icon} ${earned ? b.color : 'text-slate-400'}"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-800">${b.name}</h4>
+                            <p class="text-xs text-slate-500 mt-1">${b.desc}</p>
+                            ${earned ? '<span class="mt-3 text-[10px] font-bold text-green-600 bg-green-100 px-2 py-1 rounded-full">UNLOCKED</span>' : '<span class="mt-3 text-[10px] font-medium text-slate-400 bg-slate-100 px-2 py-1 rounded-full"><i class="fa-solid fa-lock text-[8px]"></i> LOCKED</span>'}
+                        </div>
+                    `;
+                    container.innerHTML += html;
+                });
+            },
+
+            bindEvents: function() {
+                // Profile Submit
+                document.getElementById('profile-form').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    
+                    const data = {
+                        name: document.getElementById('prof-name').value,
+                        course: document.getElementById('prof-course').value,
+                        year: document.getElementById('prof-year').value
+                    };
+                    
+                    try {
+                        this.saveProfileToStorage(data);
+                        this.updateSidebarProfile();
+                        this.showModal("Success", "Profile updated successfully!");
+                        this.navigate('dashboard');
+                    } catch(err) {
+                        console.error(err);
+                        this.showModal("Error", "Could not save profile.");
+                    }
+                });
+
+                // Check-in Submit
+                document.getElementById('checkin-form').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+
+                    const dateInput = document.getElementById('checkin-date').value;
+                    const entryDate = dateInput ? new Date(dateInput).toISOString() : new Date().toISOString();
+                    
+                    // Prevent duplicate entries for the same day (naive check based on local date string)
+                    const todayStr = entryDate.split('T')[0];
+                    const existing = state.entries.find(en => en.date.startsWith(todayStr));
+                    
+                    if (existing && !dateInput) {
+                         this.showModal("Notice", "You have already submitted a check-in for today. You can view or delete it in History.");
+                         return;
+                    }
+
+                    const moodEl = document.querySelector('input[name="mood"]:checked');
+                    if(!moodEl) { this.showModal("Missing Field", "Please select your mood."); return; }
+
+                    const data = {
+                        id: 'entry_' + Date.now() + Math.random().toString(36).substr(2, 9), // Generate a unique ID
+                        date: entryDate,
+                        mood: parseInt(moodEl.value),
+                        stress: parseInt(document.getElementById('stress').value),
+                        motivation: parseInt(document.getElementById('motivation').value),
+                        sleep: parseFloat(document.getElementById('sleep').value),
+                        study: parseFloat(document.getElementById('study').value),
+                        notes: document.getElementById('notes').value.trim()
+                    };
+
+                    try {
+                        const btn = e.target.querySelector('button[type="submit"]');
+                        btn.disabled = true;
+                        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+                        
+                        // Add to state and save to local storage
+                        state.entries.push(data);
+                        this.saveEntriesToStorage();
+                        
+                        // Reset form
+                        e.target.reset();
+                        document.querySelectorAll('.emoji-radio').forEach(r => r.checked = false);
+                        document.getElementById('stress-val').textContent = '5';
+                        document.getElementById('motivation-val').textContent = '5';
+                        btn.disabled = false;
+                        btn.innerHTML = 'Save Daily Log';
+                        
+                        this.showModal("Check-in Saved", "Your daily log has been recorded successfully.", () => {
+                            this.navigate('dashboard');
+                        });
+
+                    } catch(err) {
+                        console.error(err);
+                        this.showModal("Error", "Could not save entry.");
+                    }
+                });
+
+                // History Search
+                document.getElementById('history-search').addEventListener('input', () => this.renderHistory());
+            },
+
+            // Utilities
+            updateSidebarProfile: function() {
+                if(state.profile) {
+                    document.getElementById('nav-user-name').textContent = state.profile.name;
+                    document.getElementById('nav-user-course').textContent = `${state.profile.course} (Yr ${state.profile.year})`;
+                    document.getElementById('nav-user-initial').textContent = state.profile.name.charAt(0).toUpperCase();
+                }
+            },
+            
+            setupMobileMenu: function() {
+                const btn = document.getElementById('mobile-menu-btn');
+                const sidebar = document.getElementById('sidebar');
+                btn.addEventListener('click', () => {
+                    const isClosed = sidebar.classList.contains('-translate-x-full');
+                    if(isClosed) {
+                        sidebar.classList.remove('-translate-x-full');
+                        sidebar.classList.add('translate-x-0');
+                    } else {
+                        sidebar.classList.add('-translate-x-full');
+                        sidebar.classList.remove('translate-x-0');
+                    }
+                });
+            },
+
+            setupModals: function() {
+                document.getElementById('msg-btn-ok').addEventListener('click', () => {
+                    this.closeModal();
+                    if(this.modalCallback) {
+                        this.modalCallback();
+                        this.modalCallback = null;
+                    }
+                });
+            },
+
+            showModal: function(title, desc, callback = null) {
+                const modal = document.getElementById('msg-modal');
+                document.getElementById('msg-title').textContent = title;
+                document.getElementById('msg-desc').textContent = desc;
+                
+                // Reset to default OK button (in case delete overrode it)
+                const actions = document.getElementById('msg-actions');
+                actions.innerHTML = `<button id="msg-btn-ok" class="bg-primary text-white px-5 py-2 rounded-lg font-medium hover:bg-indigo-700">OK</button>`;
+                
+                this.modalCallback = callback;
+                
+                // Rebind generic OK listener
+                document.getElementById('msg-btn-ok').addEventListener('click', () => {
+                    this.closeModal();
+                    if(this.modalCallback) { this.modalCallback(); this.modalCallback = null; }
+                });
+
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modal.classList.remove('opacity-0');
+                    modal.children[0].classList.remove('scale-95');
+                }, 10);
+            },
+
+            closeModal: function() {
+                const modal = document.getElementById('msg-modal');
+                modal.classList.add('opacity-0');
+                modal.children[0].classList.add('scale-95');
+                setTimeout(() => { modal.classList.add('hidden'); }, 300);
+            },
+
+            hideLoader: function() {
+                document.getElementById('loading-overlay').style.display = 'none';
+            }
+        };
+
+        // Initialize App on Load
+        window.onload = () => {
+            app.bindEvents();
+            app.init();
+            
+            // Allow testing filling old dates via keyboard shortcut (Ctrl+Shift+D)
+            document.addEventListener('keydown', (e) => {
+                if(e.ctrlKey && e.shiftKey && e.key === 'D') {
+                    document.getElementById('checkin-date').parentElement.classList.toggle('hidden');
+                }
+            });
+        };
+    </script>
+</body>
+</html>
